@@ -51,6 +51,7 @@ The derivation is deterministic, which is how every device of an account ends up
 What to pass:
 
 - **A secret derived from the account's origin entropy, for its data, under a label of its own.** 32 bytes.
+- **With `@etherplay/connect` 0.23 or later, that is `account.dataSecret`**, present on every signed-in account (hosted or wallet, the same value on both) and derived exactly that way (`deriveDataSecret`). It exists only once the user has signed in (`step: 'SignedIn'`): a connection that stops at a connected wallet has no secret, so no sync.
 - **Not a key that does something else.** Not an origin signer's private key: its public key is public, so anything derived from it falls with it. Not a key that signs or decrypts for another service: waxdb asks for a key derived for waxdb alone, and that only holds if the root is not shared either.
 
 **The labels and the root are permanent.** A different root or label is a different owner, which starts from an empty record. The devices push again (the device is the source of truth, the server is a cache), but a fresh device that relied on the server copy finds nothing.
