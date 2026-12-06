@@ -1,6 +1,7 @@
 name: test
 
-# Runs the prepublishOnly checks (format, build) plus the tests on every push and pull request.
+# Runs the release gate (`release:ci` without the publish) on every push and pull request:
+# the packaging check, the prepublishOnly checks (format, build), the tests and the type check.
 on:
   push:
     branches: [main]
@@ -34,6 +35,11 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      # Cheap, and nothing else has an opinion about it: npm provenance rejects a
+      # publish whose package.json has no matching `repository`.
+      - name: Packaging invariants
+        run: pnpm check:packaging
+
       - name: Format check
         run: pnpm format:check
 
@@ -42,3 +48,6 @@ jobs:
 
       - name: Test
         run: pnpm test
+
+      - name: Typecheck
+        run: pnpm test:typecheck

@@ -1,6 +1,12 @@
 {
 	"name": "synqable",
 	"version": "0.3.1",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/wighawag/synqable.git",
+		"directory": "packages/synqable"
+	},
 	"publishConfig": {
 		"access": "public"
 	},
