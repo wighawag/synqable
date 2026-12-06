@@ -1,6 +1,6 @@
 {
 	"name": "@synqable/waxdb",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"description": "waxdb sync adapter for synqable: an Ed25519-signed, compressed and encrypted record per account",
 	"license": "MIT",
 	"repository": {
