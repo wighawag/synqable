@@ -432,6 +432,32 @@ const syncAdapterFactory = createSecp256k1DBSyncAdapterFactory({
 });
 ```
 
+## Sync Adapter: waxdb
+
+[waxdb](https://github.com/wighawag/waxdb) is the successor of secp256k1-db: a record belongs to an Ed25519 public key, the payload is raw bytes, and reads are authenticated. Its adapter is a separate package, [`@synqable/waxdb`](packages/waxdb/README.md), so that `synqable` stays free of its dependencies:
+
+```typescript
+import { createSyncableStore } from 'synqable';
+import { createWaxdbAdapterFactory } from '@synqable/waxdb';
+
+const store = createSyncableStore({
+  schema,
+  account: '0x1234...',
+  privateKey: accountDataSecret, // a root secret: the adapter derives its own keys from it
+  storage: { adapterFactory: storageFactory, key: 'my-app' },
+  defaultData: () => ({ settings: {}, tasks: {} }),
+  sync: {
+    adapterFactory: createWaxdbAdapterFactory({
+      endpoint: 'https://your-waxdb.workers.dev',
+      namespace: 'my.app',
+    }),
+    options: { debounceMs: 2000 }, // waxdb takes one write per second per record
+  },
+});
+```
+
+The data is gzipped, then encrypted, and signed with a key derived for waxdb alone. See the [package README](packages/waxdb/README.md) for what to pass as `privateKey`, the payload format and how a sync maps onto waxdb. The secp256k1-db adapter above remains for apps on that service.
+
 ## Reactive Status
 
 Monitor sync and storage status for UI feedback:
