@@ -370,6 +370,15 @@ When `privateKey` is provided and the storage adapter factory supports encryptio
 - Data is decrypted when loading
 - Encrypted data uses the `enc:` prefix for detection
 - Plain data can still be read (migration-friendly)
+- It works without `crypto.subtle` too (a plain `http://` page that is not localhost, such as a LAN dev stack): HKDF and AES-GCM then come from `@noble/hashes` and `@noble/ciphers`, with the same bytes, so data written on one reads on the other
+
+The AES key is derived from `privateKey` with HKDF-SHA256 under the label `aes-gcm-key`. An app that derives several keys from one secret gives each use a label of its own, so that one key gives no other:
+
+```typescript
+const storageFactory = createLocalStorageAdapterFactory((privateKey) =>
+  createAesGcmProvider(privateKey, { info: 'my-app: local storage' }),
+);
+```
 
 ## Built-in Sync Adapter: secp256k1-db
 
