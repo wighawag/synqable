@@ -107,11 +107,12 @@ export function createAesGcmProvider(
 			const key = await getKey();
 			const iv = crypto.getRandomValues(new Uint8Array(IV_LENGTH));
 			const plaintext = encoder.encode(data);
-			const webCrypto = subtle();
 			const sealed =
-				'webCrypto' in key && webCrypto
-					? new Uint8Array(await webCrypto.encrypt({name: 'AES-GCM', iv}, key.webCrypto, plaintext))
-					: gcm((key as {raw: Uint8Array}).raw, iv).encrypt(plaintext);
+				'webCrypto' in key
+					? new Uint8Array(
+							await crypto.subtle.encrypt({name: 'AES-GCM', iv}, key.webCrypto, plaintext),
+						)
+					: gcm(key.raw, iv).encrypt(plaintext);
 			const combined = new Uint8Array(iv.length + sealed.length);
 			combined.set(iv);
 			combined.set(sealed, iv.length);
@@ -122,11 +123,12 @@ export function createAesGcmProvider(
 			const combined = base64ToBytes(encryptedData);
 			const iv = combined.slice(0, IV_LENGTH);
 			const sealed = combined.slice(IV_LENGTH);
-			const webCrypto = subtle();
 			const plaintext =
-				'webCrypto' in key && webCrypto
-					? new Uint8Array(await webCrypto.decrypt({name: 'AES-GCM', iv}, key.webCrypto, sealed))
-					: gcm((key as {raw: Uint8Array}).raw, iv).decrypt(sealed);
+				'webCrypto' in key
+					? new Uint8Array(
+							await crypto.subtle.decrypt({name: 'AES-GCM', iv}, key.webCrypto, sealed),
+						)
+					: gcm(key.raw, iv).decrypt(sealed);
 			return decoder.decode(plaintext);
 		},
 	};

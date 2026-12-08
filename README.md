@@ -125,7 +125,7 @@ const unsubscribe = store.state$.subscribe((state) => {
 
 ## Writing
 
-Loading is asynchronous for every adapter (encryption uses `crypto.subtle`, which has no synchronous form), per account, and repeats on every account switch. So "not loaded yet" is an ordinary state, and the types make you handle it: the mutators (`set`, `update`, `patch`, `addItem`, `setItem`, `updateItem`, `patchItem`, `removeItem`) are not on the store, they are on a write handle, `StoreWriter<S>`, that only a loaded store gives out. Writing before the load does not compile.
+Loading is asynchronous for every adapter (encryption is asynchronous: `crypto.subtle` has no synchronous form), per account, and repeats on every account switch. So "not loaded yet" is an ordinary state, and the types make you handle it: the mutators (`set`, `update`, `patch`, `addItem`, `setItem`, `updateItem`, `patchItem`, `removeItem`) are not on the store, they are on a write handle, `StoreWriter<S>`, that only a loaded store gives out. Writing before the load does not compile.
 
 Two ways to get it:
 
