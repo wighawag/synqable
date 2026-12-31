@@ -144,6 +144,10 @@ export function createSyncableStore<S extends Schema>(
 	// serialized the state); it sets storageSavePending, so another save follows.
 	let writeSeq = 0;
 	let savedSeq = 0;
+	// The writeSeq of the last change made HERE. A merge of another device's
+	// changes is saved too and bumps writeSeq, but losing it costs nothing: it is
+	// pulled again. Only this one can hold the page (see handleBeforeUnload).
+	let localSeq = 0;
 	// The error of the most recent failed save, for a stopped store that will not retry.
 	let lastSaveError: Error | null = null;
 	const persistedWaiters: {
@@ -457,6 +461,7 @@ export function createSyncableStore<S extends Schema>(
 
 	// Mark dirty and schedule sync
 	function markDirty(): void {
+		localSeq = writeSeq;
 		if (!syncAdapter) return;
 		syncDirty = true;
 		mutableSyncStatus.hasPendingSync = true;
@@ -508,6 +513,8 @@ export function createSyncableStore<S extends Schema>(
 			}
 
 			const serverData = pullResponse.data ?? createDefaultInternalStorage();
+			// The local changes this sync covers; one made during the push is not.
+			let sentThrough = localSeq;
 
 			const {
 				storage: cleanedMerged,
@@ -529,6 +536,7 @@ export function createSyncableStore<S extends Schema>(
 				const newCounter =
 					clockBigInt > pullResponse.counter ? clockBigInt : pullResponse.counter + 1n;
 				// Use internalStorage for push - always has latest state
+				sentThrough = localSeq;
 				const pushResponse = await syncAdapter.push(currentAccount, internalStorage, newCounter);
 
 				if (!pushResponse.success) {
@@ -536,9 +544,10 @@ export function createSyncableStore<S extends Schema>(
 				}
 			}
 
-			syncDirty = false;
+			// Still pending when written to meanwhile: that write scheduled its own sync.
+			syncDirty = localSeq > sentThrough;
 			mutableSyncStatus.lastSyncedAt = clock();
-			mutableSyncStatus.hasPendingSync = false;
+			mutableSyncStatus.hasPendingSync = syncDirty;
 			mutableSyncStatus.syncError = null;
 			mutableSyncStatus.isSyncing = false;
 			emitSyncEvent({type: 'completed', timestamp: clock()});
@@ -754,11 +763,36 @@ export function createSyncableStore<S extends Schema>(
 		}
 	}
 
+	/** Save now what waits for its debounce. */
+	function saveWaiting(): void {
+		if (!storageSavePending) return;
+		if (storageDebounceTimer) {
+			clearTimeout(storageDebounceTimer);
+			storageDebounceTimer = undefined;
+		}
+		void performStorageSave();
+	}
+
+	/** Send now what waits for its debounce. */
+	function sendWaiting(): void {
+		if (!mutableSyncStatus.hasPendingSync) return;
+		if (syncDebounceTimer) {
+			clearTimeout(syncDebounceTimer);
+			syncDebounceTimer = undefined;
+		}
+		void performSync();
+	}
+
 	function setupGlobalListeners(): void {
-		if (syncOptions?.syncOnVisible !== false && typeof document !== 'undefined') {
+		if (typeof document !== 'undefined') {
 			handleVisibilityChange = () => {
-				if (document.visibilityState === 'visible' && asyncState.status === 'ready') {
-					performSync();
+				if (asyncState.status !== 'ready') return;
+				if (document.visibilityState === 'visible') {
+					if (syncOptions?.syncOnVisible !== false) performSync();
+				} else if (document.visibilityState === 'hidden') {
+					// Often the last event a page gets, a closed tab included.
+					saveWaiting();
+					if (syncOptions?.syncOnHidden !== false) sendWaiting();
 				}
 			};
 			document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -791,10 +825,16 @@ export function createSyncableStore<S extends Schema>(
 
 		if (typeof window !== 'undefined') {
 			handleBeforeUnload = (e: BeforeUnloadEvent) => {
-				if (
-					mutableStorageStatus.isSaving ||
-					(mutableSyncStatus.hasPendingSync && !mutableSyncStatus.syncError)
-				) {
+				saveWaiting();
+				// Lost if the page goes: a change made here that is not on storage
+				// yet. A failed save does not hold the page, waiting would not help.
+				const unsaved = localSeq > savedSeq && (isStorageSaving || storageSavePending);
+				// Only late if the page goes: it is on storage and sent at the next load.
+				const unsent =
+					syncOptions?.askBeforeLeaving !== false &&
+					mutableSyncStatus.hasPendingSync &&
+					!mutableSyncStatus.syncError;
+				if (unsaved || unsent) {
 					e.preventDefault();
 					e.returnValue = 'You have unsaved changes.';
 				}

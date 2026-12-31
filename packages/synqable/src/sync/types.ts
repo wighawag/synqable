@@ -155,6 +155,24 @@ export interface SyncOptions {
 	/** Sync when tab becomes visible (default: true) */
 	syncOnVisible?: boolean;
 
+	/**
+	 * Send pending changes at once when the tab is hidden or closed, instead of
+	 * after the debounce (default: true). On a close it may not have time to finish.
+	 */
+	syncOnHidden?: boolean;
+
+	/**
+	 * Have the browser ask before the page is left while a change made here is
+	 * not sent yet (default: true). Such a change is on this device's storage and
+	 * is sent at the next load, so leaving only delays it for other devices: pass
+	 * false when that is not worth a question.
+	 *
+	 * A change not yet on this device's storage always asks, since it would be
+	 * lost. Data pulled from other devices never does. The text shown is the
+	 * browser's own: no browser lets a page change it.
+	 */
+	askBeforeLeaving?: boolean;
+
 	/** Sync when coming back online (default: true) */
 	syncOnReconnect?: boolean;
 

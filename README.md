@@ -333,12 +333,20 @@ const store = createSyncableStore({
       debounceMs: 1000,      // Debounce pushes
       intervalMs: 30000,     // Periodic sync
       syncOnVisible: true,   // Sync when tab becomes visible
+      syncOnHidden: true,    // Send pending changes when the tab is hidden or closed
+      askBeforeLeaving: true, // Browser asks before leaving with changes not sent yet
       syncOnReconnect: true, // Sync when coming back online
       maxRetries: 3,         // Retry failed syncs
     },
   },
 });
 ```
+
+### Leaving the page
+
+A change is saved on the device first and sent after `debounceMs`. If the page is left in between, the change is sent the next time the app opens on that device, so other devices only get it later. By default the browser asks before leaving in that case. Pass `askBeforeLeaving: false` if your app does not need the question.
+
+A change that is not on the device's storage yet would be lost, so the browser always asks then. Updates pulled from other devices never cause a question. The dialog and its text are the browser's: a page cannot customize them.
 
 ## Encryption
 
